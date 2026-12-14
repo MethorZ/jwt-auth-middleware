@@ -24,4 +24,9 @@ final class InvalidTokenException extends JwtAuthenticationException
     {
         return new self('JWT token has invalid structure. Expected 3 parts separated by dots.');
     }
+
+    public static function unverifiable(): self
+    {
+        return new self('JWT token cannot be verified: JWT authentication is disabled or not configured.');
+    }
 }

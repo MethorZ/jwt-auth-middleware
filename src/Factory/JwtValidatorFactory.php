@@ -20,21 +20,29 @@ use MethorZ\JwtAuthMiddleware\Service\JwtValidator;
 use Psr\Container\ContainerInterface;
 
 use function file_get_contents;
+use function get_debug_type;
+use function implode;
+use function in_array;
+use function is_string;
 use function sprintf;
 
 /**
  * Factory for JwtValidator with zero-config support
  *
- * When JWT_SECRET (or jwt_auth.secret) is not configured:
- * - Returns a DisabledJwtValidator that skips validation
- * - Public routes work normally
- * - Protected routes (auth.required = true) will fail when token is needed
+ * Configuration comes from the `jwt_auth` container config, falling back to
+ * the JWT_* environment variables ($_ENV, then getenv()).
  *
- * This allows the application to start and serve public routes without
- * JWT configuration, while still requiring proper setup for protected routes.
+ * - An unsupported algorithm (anything other than exactly `HS256` or `RS256`)
+ *   throws InvalidArgumentException when the validator is created.
+ * - When JWT is disabled (`enabled => false`) or the secret / public key for
+ *   the algorithm is missing, a DisabledJwtValidator is returned. It rejects
+ *   every token, so routes with `auth.required = true` fail authentication,
+ *   while public routes keep working without any JWT configuration.
  */
 final readonly class JwtValidatorFactory
 {
+    private const array SUPPORTED_ALGORITHMS = ['HS256', 'RS256'];
+
     /**
      * Get configuration (zero-config: from env vars or container)
      *
@@ -51,16 +59,39 @@ final readonly class JwtValidatorFactory
 
         return [
             'enabled' => $jwtConfigArray['enabled'] ?? true, // Can explicitly disable
-            'algorithm' => $jwtConfigArray['algorithm'] ?? $_ENV['JWT_ALGORITHM'] ?? 'HS256',
-            'secret' => $jwtConfigArray['secret'] ?? $_ENV['JWT_SECRET'] ?? null,
-            'public_key_path' => $jwtConfigArray['public_key_path'] ?? $_ENV['JWT_PUBLIC_KEY_PATH'] ?? null,
-            'issuer' => $jwtConfigArray['issuer'] ?? $_ENV['JWT_ISSUER'] ?? null,
-            'audience' => $jwtConfigArray['audience'] ?? $_ENV['JWT_AUDIENCE'] ?? null,
+            'algorithm' => $jwtConfigArray['algorithm'] ?? Environment::get('JWT_ALGORITHM') ?? 'HS256',
+            'secret' => $jwtConfigArray['secret'] ?? Environment::get('JWT_SECRET'),
+            'public_key_path' => $jwtConfigArray['public_key_path'] ?? Environment::get('JWT_PUBLIC_KEY_PATH'),
+            'issuer' => $jwtConfigArray['issuer'] ?? Environment::get('JWT_ISSUER'),
+            'audience' => $jwtConfigArray['audience'] ?? Environment::get('JWT_AUDIENCE'),
         ];
     }
 
     /**
-     * Check if JWT authentication is properly configured
+     * Fail at boot on an unsupported algorithm instead of silently disabling validation
+     *
+     * Algorithm names are case-sensitive (RFC 7518), so `hs256` is rejected.
+     *
+     * @param array<string, mixed> $config
+     * @throws InvalidArgumentException
+     */
+    private function assertSupportedAlgorithm(array $config): void
+    {
+        $algorithm = $config['algorithm'];
+
+        if (is_string($algorithm) && in_array($algorithm, self::SUPPORTED_ALGORITHMS, true)) {
+            return;
+        }
+
+        throw new InvalidArgumentException(sprintf(
+            'Unsupported JWT algorithm: %s. Supported: %s',
+            is_string($algorithm) ? sprintf('"%s"', $algorithm) : get_debug_type($algorithm),
+            implode(', ', self::SUPPORTED_ALGORITHMS),
+        ));
+    }
+
+    /**
+     * Check if JWT authentication is enabled and has the key material for its algorithm
      *
      * @param array<string, mixed> $config
      */
@@ -71,10 +102,8 @@ final readonly class JwtValidatorFactory
             return false;
         }
 
-        $algorithm = $config['algorithm'] ?? 'HS256';
-
         // Check if required credentials are present
-        return match ($algorithm) {
+        return match ($config['algorithm']) {
             'HS256' => ! empty($config['secret']),
             'RS256' => ! empty($config['public_key_path']),
             default => false,
@@ -146,9 +175,10 @@ final readonly class JwtValidatorFactory
     public function __invoke(ContainerInterface $container): JwtValidatorInterface
     {
         $config = $this->getConfig($container);
+        $this->assertSupportedAlgorithm($config);
 
-        // Return disabled validator if not configured
-        // This allows the app to start and serve public routes
+        // Disabled or missing key material: return a validator that rejects every token.
+        // The app still starts and serves public routes; protected routes fail authentication.
         if (! $this->isConfigured($config)) {
             return new DisabledJwtValidator();
         }

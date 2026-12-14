@@ -23,7 +23,7 @@ The package checks for configuration in this order:
 // TokenExtractorFactory.php example
 $headerName =
     $config['jwt_auth']['header_name']  // 1. Explicit config file (optional)
-    ?? $_ENV['JWT_HEADER_NAME']         // 2. Environment variable (zero-config)
+    ?? Environment::get('JWT_HEADER_NAME') // 2. Environment variable ($_ENV, then getenv())
     ?? 'Authorization';                 // 3. Sensible default
 ```
 
@@ -64,15 +64,15 @@ private function getConfig(ContainerInterface $container): array
     // Zero-config defaults from environment variables (TIER 2 & TIER 1)
     return [
         'algorithm' => $jwtConfig['algorithm']         // TIER 3
-                    ?? $_ENV['JWT_ALGORITHM']          // TIER 2
+                    ?? Environment::get('JWT_ALGORITHM') // TIER 2
                     ?? 'HS256',                        // TIER 1
 
         'secret'    => $jwtConfig['secret']            // TIER 3
-                    ?? $_ENV['JWT_SECRET']             // TIER 2
+                    ?? Environment::get('JWT_SECRET') // TIER 2
                     ?? null,                           // TIER 1 (requires user input)
 
         'issuer'    => $jwtConfig['issuer']            // TIER 3
-                    ?? $_ENV['JWT_ISSUER']             // TIER 2
+                    ?? Environment::get('JWT_ISSUER') // TIER 2
                     ?? null,                           // TIER 1 (optional)
     ];
 }
@@ -107,7 +107,8 @@ return [
     ],
 ];
 
-// 4. Add to pipeline (REQUIRED)
+// 4. Add to pipeline (REQUIRED), directly before DispatchMiddleware
+//    (after RouteMiddleware, ImplicitHeadMiddleware, ImplicitOptionsMiddleware, MethodNotAllowedMiddleware)
 $app->pipe(JwtAuthenticationMiddleware::class);
 
 // 5. Finally works!

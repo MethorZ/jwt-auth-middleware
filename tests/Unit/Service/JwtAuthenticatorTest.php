@@ -9,6 +9,7 @@ use Laminas\Diactoros\ServerRequest;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Signer\Hmac\Sha256;
 use Lcobucci\JWT\Signer\Key\InMemory;
+use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use MethorZ\JwtAuthMiddleware\Exception\InsufficientScopeException;
 use MethorZ\JwtAuthMiddleware\Exception\InvalidTokenException;
 use MethorZ\JwtAuthMiddleware\Exception\MissingTokenException;
@@ -158,7 +159,9 @@ final class JwtAuthenticatorTest extends TestCase
         );
 
         $tokenExtractor = new TokenExtractor();
-        $jwtValidator = new JwtValidator([]);
+        $jwtValidator = new JwtValidator([
+            new SignedWith($this->jwtConfig->signer(), $this->jwtConfig->verificationKey()),
+        ]);
 
         $this->authenticator = new JwtAuthenticator($tokenExtractor, $jwtValidator);
     }

@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-14
+
+### Security
+- **Critical: authentication bypass when JWT is not configured or disabled (affects 1.1.0 to 1.2.1).** `JwtValidatorFactory` fell back to `DisabledJwtValidator`, which accepted every token without checking its signature, when no secret or public key was configured, when `enabled` was `false`, or when the algorithm was unsupported or written in another case (for example `ES256` or `hs256`). A forged token (any key, or `alg: none` with any signature) then passed routes with `auth.required = true`, including their scope checks. `DisabledJwtValidator` now rejects every token with `InvalidTokenException`; public routes keep working without configuration. Upgrade, and on affected versions make sure `JWT_SECRET` / `JWT_PUBLIC_KEY_PATH` is set and `JWT_ALGORITHM` is exactly `HS256` or `RS256`.
+- **Medium: route options that left routes unprotected (affects 1.0.0 to 1.2.1).** `'required' => 1` or `'true'` left a route public, a non-array `auth` option was ignored, `'scopes' => 'admin'` (a string) skipped the scope check, and a route with `scopes` but without `'required' => true` stayed public. Misspelled keys were silently ignored: `'require' => true` or `'scope' => 'admin'` left the route public, and `'required' => true, 'scope' => ['admin']` let any valid token pass without a scope check. A route option that differs from `auth` only by case or whitespace (`Auth`, `'auth '`) was ignored as well. These values, any `auth` key other than `required` and `scopes`, and such misspelled `auth` options now throw `InvalidArgumentException`, and a non-empty `scopes` list now protects the route.
+- **High: every route was public outside Mezzio or before Mezzio's `RouteMiddleware` (affects 1.0.0 to 1.2.1).** The middleware reads route options only from Mezzio's `RouteResult` request attribute and treated a missing one as a public route. Used in Slim (as the README suggested) or piped before `RouteMiddleware`, it never authenticated any request. It now throws `LogicException` when the request carries no usable route result; a failed route match (404/405) still passes through. Only Mezzio is supported, and the middleware must be piped directly before `DispatchMiddleware`.
+- **High: HEAD requests reached protected GET handlers without a token (affects 1.0.0 to 1.2.1 when piped before `ImplicitHeadMiddleware`).** A HEAD request to a GET-only route fails routing, the middleware let the routing failure through, and `ImplicitHeadMiddleware` then re-routed it to the GET handler without authentication. The middleware now throws `LogicException` for a HEAD routing failure on a route that allows GET (which only reaches it in the wrong pipeline position), and the README documents the required order: after `RouteMiddleware`, `ImplicitHeadMiddleware`, `ImplicitOptionsMiddleware` and `MethodNotAllowedMiddleware`, directly before `DispatchMiddleware`.
+- **Medium: `JwtValidator` without a signature constraint accepted unverified tokens (affects 1.0.0 to 1.2.1).** `new JwtValidator([])`, or a validator with only time or claim constraints, accepted any token without checking its signature. The constructor now throws `InvalidArgumentException` unless the constraints include a `Lcobucci\JWT\Validation\SignedWith` constraint. `JwtValidatorFactory` always adds one and is not affected.
+
+### Fixed
+- Environment variables are read with `getenv()` when `$_ENV` is empty (`variables_order` without `E`, the production `php.ini` default). Before, `JWT_SECRET` and the other `JWT_*` variables were ignored there, so authentication was disabled (see Security).
+- The CI coverage job now writes `clover.xml` (`composer test-coverage` adds `--coverage-clover clover.xml`), so the Codecov upload has a report.
+
+### Changed
+- Behaviour changes, check before upgrading:
+  - Routes with `auth.required = true` now fail with `InvalidTokenException` while JWT is not configured or disabled. Before, they accepted any token.
+  - An unsupported or wrongly cased algorithm (anything other than exactly `HS256` or `RS256`) throws `InvalidArgumentException` when `JwtValidatorFactory` creates the validator, so the application fails at startup.
+  - `auth` must be an array, `auth.required` a bool and `auth.scopes` an array of strings; other values throw `InvalidArgumentException` on the first request to the route.
+  - A HEAD request to a GET route throws `LogicException` (also for public routes) when the middleware is piped before `ImplicitHeadMiddleware`, or when neither `ImplicitHeadMiddleware` nor `MethodNotAllowedMiddleware` runs first; pipe the middleware directly before `DispatchMiddleware`.
+  - A request without a usable Mezzio route result throws `LogicException` (the middleware is piped before `RouteMiddleware` or used outside Mezzio). The Slim example was removed from the README; only Mezzio is supported.
+  - `auth` keys other than `required` and `scopes`, and route option keys that differ from `auth` only by case or whitespace, throw `InvalidArgumentException` on the first request to the route. Other route options are not checked.
+  - `new JwtValidator($constraints)` throws `InvalidArgumentException` when `$constraints` contains no `SignedWith` constraint (including an empty array). Code that built a validator without one must pass `new SignedWith($signer, $verificationKey)`.
+  - A non-empty `auth.scopes` list without `required` now requires authentication (`required` defaults to `true`); `'required' => false` together with non-empty `scopes` throws `InvalidArgumentException`.
+  - `JWT_*` variables in the process environment now take effect even when `$_ENV` is empty; `$_ENV` still takes precedence.
+- PHP requirement raised to `~8.4.28 || ~8.5.13 || ~8.6.0` (8.4.28 and 8.5.13 are security releases). PHP 8.6 is now supported.
+- Updated dependencies: lcobucci/jwt ^5.7; development: laminas/laminas-diactoros ^3.10.1, phpunit/phpunit ^13.5, phpstan/phpstan ^2.4, slevomat/coding-standard ^8.32, squizlabs/php_codesniffer ^4.0.4.
+- CI tests PHP 8.4.28, 8.5.13 and 8.6.0.
+- Dependabot checks Composer dependencies and GitHub Actions weekly.
+- Development: added mezzio/mezzio-router ^4.3 and mezzio/mezzio-fastroute ^3.15 for an integration test that runs the middleware in a real Mezzio routing pipeline.
+
 ## [1.2.1] - 2026-10-22
 
 ### Fixed

@@ -24,8 +24,8 @@ final readonly class TokenExtractorFactory
         $jwtConfig = $containerConfig['jwt_auth'] ?? [];
 
         return [
-            'header_name' => $jwtConfig['header_name'] ?? $_ENV['JWT_HEADER_NAME'] ?? 'Authorization',
-            'header_prefix' => $jwtConfig['header_prefix'] ?? $_ENV['JWT_HEADER_PREFIX'] ?? 'Bearer',
+            'header_name' => $jwtConfig['header_name'] ?? Environment::get('JWT_HEADER_NAME') ?? 'Authorization',
+            'header_prefix' => $jwtConfig['header_prefix'] ?? Environment::get('JWT_HEADER_PREFIX') ?? 'Bearer',
         ];
     }
 

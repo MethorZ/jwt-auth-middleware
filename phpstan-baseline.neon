@@ -91,12 +91,6 @@ parameters:
 			path: src/Factory/TokenExtractorFactory.php
 
 		-
-			message: '#^Method MethorZ\\JwtAuthMiddleware\\Middleware\\JwtAuthenticationMiddleware\:\:getRequiredScopes\(\) should return array\<string\> but returns array\<mixed, mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Middleware/JwtAuthenticationMiddleware.php
-
-		-
 			message: '#^Method MethorZ\\JwtAuthMiddleware\\Service\\JwtAuthenticator\:\:parseScopes\(\) should return array\<string\> but returns array\<mixed, mixed\>\.$#'
 			identifier: return.type
 			count: 1

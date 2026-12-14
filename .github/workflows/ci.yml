@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main, develop ]
 
+permissions:
+  contents: read
+
 jobs:
   tests:
     name: PHP ${{ matrix.php-version }} - ${{ matrix.dependencies }}
@@ -15,30 +18,31 @@ jobs:
       fail-fast: false
       matrix:
         php-version:
-          - '8.4.27'
-          - '8.5.12'
+          - '8.4.28'
+          - '8.5.13'
+          - '8.6.0'
         dependencies:
           - 'lowest'
           - 'highest'
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php-version }}
           extensions: mbstring, json
           coverage: xdebug
-          tools: composer:2.10.3
+          tools: composer:2.11.4
 
       - name: Get Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: ${{ runner.os }}-composer-${{ matrix.dependencies }}-${{ hashFiles('**/composer.lock') }}
@@ -69,15 +73,15 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '8.5.12'
+          php-version: '8.5.13'
           extensions: mbstring, json
           coverage: xdebug
-          tools: composer:2.10.3
+          tools: composer:2.11.4
 
       - name: Install dependencies
         run: composer install --no-interaction --no-progress
@@ -86,9 +90,9 @@ jobs:
         run: composer test-coverage
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          file: ./clover.xml
+          files: ./clover.xml
           fail_ci_if_error: false
           verbose: true
         env:
@@ -100,13 +104,13 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '8.5.12'
-          tools: composer:2.10.3
+          php-version: '8.5.13'
+          tools: composer:2.11.4
 
       - name: Install dependencies
         run: composer install --no-interaction --no-progress

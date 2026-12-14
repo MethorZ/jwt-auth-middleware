@@ -6,35 +6,33 @@ namespace MethorZ\JwtAuthMiddleware\Service;
 
 use Lcobucci\JWT\Token\Plain;
 use MethorZ\JwtAuthMiddleware\Contract\JwtValidatorInterface;
+use MethorZ\JwtAuthMiddleware\Exception\InvalidTokenException;
 
 /**
- * Disabled JWT validator - used when no JWT secret is configured
+ * Fail-closed JWT validator - used when JWT authentication is disabled or not configured
  *
- * This validator accepts all tokens without validation. It is used
- * when JWT authentication is not configured (no JWT_SECRET set) to
- * allow the application to start and function for public routes.
+ * Without a secret or public key no signature can be verified, so this
+ * validator rejects every token. The application still starts and public
+ * routes (no `auth.required = true`) keep working, because the middleware
+ * never validates tokens on those routes. Every route that requires
+ * authentication answers with an authentication failure until JWT is
+ * configured.
  *
- * When a route requires authentication (auth.required = true), the
- * JwtAuthenticator will still fail because token parsing requires
- * proper validation. This is intentional - routes that require auth
- * should not work without configuration.
- *
- * @internal Used by JwtValidatorFactory when JWT is not configured
+ * @internal Used by JwtValidatorFactory when JWT is disabled or not configured
  */
 final class DisabledJwtValidator implements JwtValidatorInterface
 {
     /**
-     * Skip validation - accepts any token
-     *
-     * This is only reached for routes that DON'T require authentication.
-     * Routes requiring auth will fail earlier in JwtAuthenticator.
+     * Reject the token: its signature cannot be verified
      *
      * @param Plain $token The token to validate (intentionally unused)
+     *
+     * @throws InvalidTokenException Always
      *
      * @phpcsSuppress SlevomatCodingStandard.Functions.UnusedParameter
      */
     public function validate(Plain $token): void
     {
-        // No validation performed - JWT authentication is disabled
+        throw InvalidTokenException::unverifiable();
     }
 }

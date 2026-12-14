@@ -10,7 +10,7 @@ Be respectful, inclusive, and collaborative.
 
 ### Prerequisites
 
-- PHP 8.2 or higher
+- PHP 8.4 (>= 8.4.28), PHP 8.5 (>= 8.5.13) or PHP 8.6
 - Composer
 - Git
 

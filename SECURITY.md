@@ -23,9 +23,9 @@
 - **Fix:** a request without a usable route result throws `LogicException`; a failed route match (404/405) still passes through. Only Mezzio is supported.
 - **Workaround for affected versions:** use the middleware only in Mezzio and pipe it directly before `DispatchMiddleware` (after `RouteMiddleware`, `ImplicitHeadMiddleware`, `ImplicitOptionsMiddleware` and `MethodNotAllowedMiddleware`).
 
-### HEAD requests reached protected GET handlers without a token (High)
+### HEAD requests reached protected GET handlers without a token (Medium, CVSS 4.8)
 
-- **Affected:** 1.0.0 to 1.2.1, when the middleware was piped before Mezzio's `ImplicitHeadMiddleware` (for example directly after `RouteMiddleware`). **Fixed:** 1.3.0.
+- **Affected:** 1.2.1 only, when the middleware was piped before Mezzio's `ImplicitHeadMiddleware` (for example directly after `RouteMiddleware`). 1.0.0 to 1.2.0 raise an error for such a request without running the handler. **Fixed:** 1.3.0.
 - **Impact:** a HEAD request to a GET-only route fails routing in `RouteMiddleware`; the middleware saw a routing failure and let it through, and `ImplicitHeadMiddleware` then re-routed it to the GET route and ran the protected handler without a token or scope check (the response body is discarded, but the handler and its side effects ran and headers were returned).
 - **Fix:** the middleware throws `LogicException` when it sees a HEAD routing failure for a route that allows GET, which only happens in the wrong pipeline position. The README now documents the required order: directly before `DispatchMiddleware`.
 - **Workaround for affected versions:** pipe the middleware directly before `DispatchMiddleware`.

@@ -23,8 +23,11 @@ use function file_get_contents;
 use function get_debug_type;
 use function implode;
 use function in_array;
+use function is_file;
+use function is_readable;
 use function is_string;
 use function sprintf;
+use function strlen;
 
 /**
  * Factory for JwtValidator with zero-config support
@@ -32,8 +35,10 @@ use function sprintf;
  * Configuration comes from the `jwt_auth` container config, falling back to
  * the JWT_* environment variables ($_ENV, then getenv()).
  *
- * - An unsupported algorithm (anything other than exactly `HS256` or `RS256`)
- *   throws InvalidArgumentException when the validator is created.
+ * - An unsupported algorithm (anything other than exactly `HS256` or `RS256`),
+ *   an HS256 secret shorter than 32 bytes and an unreadable or empty RS256 public
+ *   key file throw InvalidArgumentException when the validator is created, so
+ *   the application fails at boot instead of on every request.
  * - When JWT is disabled (`enabled => false`) or the secret / public key for
  *   the algorithm is missing, a DisabledJwtValidator is returned. It rejects
  *   every token, so routes with `auth.required = true` fail authentication,
@@ -42,6 +47,7 @@ use function sprintf;
 final readonly class JwtValidatorFactory
 {
     private const array SUPPORTED_ALGORITHMS = ['HS256', 'RS256'];
+    private const int MIN_HMAC_SECRET_BYTES = 32;
 
     /**
      * Get configuration (zero-config: from env vars or container)
@@ -132,6 +138,7 @@ final readonly class JwtValidatorFactory
      * Create HS256 (symmetric) signature constraint
      *
      * @param array<string, mixed> $config
+     * @throws InvalidArgumentException When the secret is not a string of at least 32 bytes
      */
     private function createHS256Constraint(array $config): SignedWith
     {
@@ -143,6 +150,22 @@ final readonly class JwtValidatorFactory
             );
         }
 
+        if (! is_string($secret)) {
+            throw new InvalidArgumentException(
+                sprintf('JWT secret must be a string, %s given', get_debug_type($secret)),
+            );
+        }
+
+        // RFC 7518 section 3.2: an HS256 key must be at least as long as the hash output (256 bits)
+        if (strlen($secret) < self::MIN_HMAC_SECRET_BYTES) {
+            throw new InvalidArgumentException(sprintf(
+                'JWT secret for HS256 must be at least %d bytes (256 bits), got %d bytes. '
+                . 'Generate one with: openssl rand -base64 48',
+                self::MIN_HMAC_SECRET_BYTES,
+                strlen($secret),
+            ));
+        }
+
         return new SignedWith(new HS256(), InMemory::plainText($secret));
     }
 
@@ -150,6 +173,7 @@ final readonly class JwtValidatorFactory
      * Create RS256 (asymmetric) signature constraint
      *
      * @param array<string, mixed> $config
+     * @throws InvalidArgumentException When the public key file is not configured, readable and non-empty
      */
     private function createRS256Constraint(array $config): SignedWith
     {
@@ -161,11 +185,24 @@ final readonly class JwtValidatorFactory
             );
         }
 
-        $publicKey = file_get_contents($publicKeyPath);
+        if (! is_string($publicKeyPath)) {
+            throw new InvalidArgumentException(
+                sprintf('JWT public key path must be a string, %s given', get_debug_type($publicKeyPath)),
+            );
+        }
 
-        if ($publicKey === false) {
+        // Checked up front so an unreadable path fails with a clear message instead of a PHP warning
+        if (! is_file($publicKeyPath) || ! is_readable($publicKeyPath)) {
             throw new InvalidArgumentException(
                 sprintf('Cannot read public key from path: %s', $publicKeyPath),
+            );
+        }
+
+        $publicKey = file_get_contents($publicKeyPath);
+
+        if ($publicKey === false || $publicKey === '') {
+            throw new InvalidArgumentException(
+                sprintf('Cannot read public key from path: %s (file is empty or unreadable)', $publicKeyPath),
             );
         }
 
@@ -183,9 +220,10 @@ final readonly class JwtValidatorFactory
             return new DisabledJwtValidator();
         }
 
+        $clock = new SystemClock(new DateTimeZone('UTC'));
         $constraints = [
             // Always validate expiration and not-before
-            new StrictValidAt(new SystemClock(new DateTimeZone('UTC'))),
+            new StrictValidAt($clock),
 
             // Signature validation
             $this->createSignatureConstraint($config),
@@ -201,6 +239,6 @@ final readonly class JwtValidatorFactory
             $constraints[] = new PermittedFor($config['audience']);
         }
 
-        return new JwtValidator($constraints);
+        return new JwtValidator($constraints, $clock);
     }
 }

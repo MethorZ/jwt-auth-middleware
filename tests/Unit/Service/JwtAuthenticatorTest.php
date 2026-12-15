@@ -151,6 +151,27 @@ final class JwtAuthenticatorTest extends TestCase
         $this->assertTrue(true); // No exception thrown
     }
 
+    public function testValidateScopesIgnoresNonStringScopeElements(): void
+    {
+        $token = $this->createTokenWithScopes(['users:read', ['admin'], 42, null]);
+
+        $this->authenticator->validateScopes($token, ['users:read']);
+
+        $this->expectException(InsufficientScopeException::class);
+        $this->expectExceptionMessage('Provided: [users:read]');
+
+        $this->authenticator->validateScopes($token, ['users:read', 'admin']);
+    }
+
+    public function testValidateScopesDoesNotTreatNumericScopeAsMatch(): void
+    {
+        $token = $this->createTokenWithScopes([1]);
+
+        $this->expectException(InsufficientScopeException::class);
+
+        $this->authenticator->validateScopes($token, ['1']);
+    }
+
     protected function setUp(): void
     {
         $this->jwtConfig = Configuration::forSymmetricSigner(
@@ -177,7 +198,10 @@ final class JwtAuthenticatorTest extends TestCase
             ->getToken($this->jwtConfig->signer(), $this->jwtConfig->signingKey());
     }
 
-    private function createTokenWithScopes(string $scopes): \Lcobucci\JWT\Token\Plain
+    /**
+     * @param string|array<mixed> $scopes
+     */
+    private function createTokenWithScopes(string|array $scopes): \Lcobucci\JWT\Token\Plain
     {
         $now = new DateTimeImmutable();
         return $this->jwtConfig->builder()

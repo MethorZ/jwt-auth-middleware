@@ -20,6 +20,9 @@ use Psr\Http\Message\ServerRequestInterface;
 
 use function array_filter;
 use function array_intersect;
+use function array_values;
+use function is_array;
+use function is_string;
 use function explode;
 use function trim;
 
@@ -105,8 +108,9 @@ final readonly class JwtAuthenticator implements JwtAuthenticatorInterface
             return [];
         }
 
+        // Non-string elements can never match a required scope: drop them (fail closed)
         if (is_array($scopeClaim)) {
-            return $scopeClaim;
+            return array_values(array_filter($scopeClaim, is_string(...)));
         }
 
         if (is_string($scopeClaim)) {

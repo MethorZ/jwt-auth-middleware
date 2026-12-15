@@ -31,15 +31,24 @@ composer require methorz/jwt-auth-middleware
 ### 1. Set Environment Variable
 
 ```bash
-# For symmetric key (HS256)
-JWT_SECRET=your-secret-key-here
+# For symmetric key (HS256): at least 32 bytes, for example from `openssl rand -base64 48`
+JWT_SECRET=replace-with-at-least-32-random-bytes-from-openssl
 
 # Or for asymmetric (RS256)
 JWT_PUBLIC_KEY_PATH=/path/to/public.pem
 JWT_ALGORITHM=RS256
 ```
 
-### 2. Add to Your Pipeline
+### 2. Register the ConfigProvider and Add to Your Pipeline
+
+On Mezzio with `laminas/laminas-component-installer`, `composer require` registers `MethorZ\JwtAuthMiddleware\ConfigProvider` for you. Otherwise add it to `config/config.php` yourself:
+
+```php
+$aggregator = new ConfigAggregator([
+    \MethorZ\JwtAuthMiddleware\ConfigProvider::class,
+    // ...
+]);
+```
 
 Only Mezzio is supported: the middleware reads the route options from Mezzio's `RouteResult`. Pipe it **directly before `DispatchMiddleware`**, after `RouteMiddleware`, `ImplicitHeadMiddleware`, `ImplicitOptionsMiddleware` and `MethodNotAllowedMiddleware`:
 
@@ -88,7 +97,7 @@ That's it! 🎉
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `JWT_SECRET` | - | Secret key for HS256 (required if using symmetric) |
+| `JWT_SECRET` | - | Secret key for HS256 (required if using symmetric); at least 32 bytes, shorter secrets throw at startup |
 | `JWT_PUBLIC_KEY_PATH` | - | Path to public key for RS256 (required if using asymmetric) |
 | `JWT_ALGORITHM` | `HS256` | Algorithm: exactly `HS256` or `RS256` (case-sensitive; anything else throws at startup) |
 | `JWT_ISSUER` | - | Expected `iss` claim (optional) |
@@ -113,7 +122,7 @@ If you need more control, create a configuration file:
 return [
     'jwt_auth' => [
         'algorithm' => 'HS256',
-        'secret' => getenv('JWT_SECRET') ?: null,
+        'secret' => getenv('JWT_SECRET') ?: null, // at least 32 bytes
 
         // Validation constraints
         'issuer' => 'your-app',
@@ -126,9 +135,6 @@ return [
         // Optional: Custom header
         // 'header_name' => 'X-Auth-Token',
         // 'header_prefix' => '',
-
-        // Optional: User loader service
-        // 'user_loader' => UserLoaderInterface::class,
     ],
 ];
 ```
@@ -208,6 +214,8 @@ Now `$request->getAttribute('user')` contains your user object!
 
 ### Generate Tokens (Separate from Middleware)
 
+Tokens need the `iat`, `nbf` and `exp` claims; the middleware rejects a token that lacks one of them. The secret must be at least 32 bytes. Register claims such as `sub` through their builder methods (`relatedTo()`); `withClaim()` rejects them.
+
 ```php
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Signer\Hmac\Sha256;
@@ -222,10 +230,11 @@ $now = new DateTimeImmutable();
 $token = $config->builder()
     ->issuedBy('your-app')
     ->permittedFor('your-api')
-    ->identifiedBy('unique-token-id')
-    ->issuedAt($now)
-    ->expiresAt($now->modify('+1 hour'))
-    ->withClaim('sub', 'user123')
+    ->identifiedBy('unique-token-id')       // jti
+    ->relatedTo('user123')                  // sub (registered claims have their own builder methods)
+    ->issuedAt($now)                        // iat
+    ->canOnlyBeUsedAfter($now)              // nbf: required, the middleware rejects tokens without it
+    ->expiresAt($now->modify('+1 hour'))    // exp: required as well
     ->withClaim('scope', 'users:read users:write')
     ->getToken($config->signer(), $config->signingKey());
 
@@ -246,15 +255,17 @@ After successful authentication, these attributes are added to the request:
 
 All exceptions extend `MethorZ\JwtAuthMiddleware\Exception\JwtAuthenticationException`:
 
-| Exception | When Thrown |
-|-----------|-------------|
-| `MissingTokenException` | No token in request |
-| `InvalidTokenException` | Token is malformed, or JWT is disabled / not configured (every token is rejected) |
-| `ExpiredTokenException` | Token has expired |
-| `InvalidSignatureException` | Signature verification failed |
-| `InsufficientScopeException` | Required scope missing |
+| Exception | HTTP status (`getStatusCode()`) | When Thrown |
+|-----------|------|-------------|
+| `MissingTokenException` | 401 | No token in request |
+| `InvalidTokenException` | 401 | Token is malformed, was issued by another issuer, is meant for another audience, is not valid yet or lacks time claims, or JWT is disabled / not configured (every token is rejected) |
+| `ExpiredTokenException` | 401 | Token has expired |
+| `InvalidSignatureException` | 401 | Signature verification failed |
+| `InsufficientScopeException` | 403 | Required scope missing |
 
-**Recommendation:** Use with [`methorz/http-problem-details`](https://github.com/methorz/http-problem-details) to automatically format exceptions as RFC 7807 Problem Details responses.
+Every exception provides `getStatusCode()`, so error handlers that read it answer with the right status without exception mapping. Non-string entries in a `scope` array claim are ignored, so they never grant a scope.
+
+**Recommendation:** Use with [`methorz/http-problem-details`](https://github.com/methorz/http-problem-details): it reads `getStatusCode()`, so these exceptions are formatted as RFC 7807 Problem Details responses with status 401 or 403 without extra configuration.
 
 ## Testing
 

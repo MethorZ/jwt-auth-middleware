@@ -6,6 +6,7 @@ namespace MethorZ\JwtAuthMiddleware\Tests\Unit\Service;
 
 use Laminas\Diactoros\ServerRequest;
 use MethorZ\JwtAuthMiddleware\Service\TokenExtractor;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class TokenExtractorTest extends TestCase
@@ -137,5 +138,52 @@ final class TokenExtractorTest extends TestCase
         $token = $extractor->extract($request);
 
         $this->assertNull($token);
+    }
+
+    #[DataProvider('schemeCaseProvider')]
+    public function testExtractAcceptsSchemeCaseInsensitively(string $header): void
+    {
+        $request = new ServerRequest([], [], null, null, 'php://input', ['Authorization' => $header]);
+
+        $this->assertSame('my-token', (new TokenExtractor())->extract($request));
+    }
+
+    #[DataProvider('missingSeparatorProvider')]
+    public function testExtractRejectsSchemeWithoutWhitespaceSeparator(string $header): void
+    {
+        $request = new ServerRequest([], [], null, null, 'php://input', ['Authorization' => $header]);
+
+        $this->assertNull((new TokenExtractor())->extract($request));
+    }
+
+    public function testExtractAcceptsConfiguredPrefixWithTrailingSpace(): void
+    {
+        $extractor = new TokenExtractor(headerPrefix: 'Bearer ');
+        $request = new ServerRequest([], [], null, null, 'php://input', ['Authorization' => 'Bearer my-token']);
+
+        $this->assertSame('my-token', $extractor->extract($request));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function schemeCaseProvider(): iterable
+    {
+        yield 'lower case' => ['bearer my-token'];
+        yield 'upper case' => ['BEARER my-token'];
+        yield 'mixed case' => ['bEaReR my-token'];
+        yield 'tab separator' => ["Bearer\tmy-token"];
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function missingSeparatorProvider(): iterable
+    {
+        yield 'token glued to scheme' => ['BearerTOKEN'];
+        yield 'lower case glued' => ['bearertoken'];
+        yield 'scheme only' => ['Bearer'];
+        yield 'longer scheme' => ['Bearers my-token'];
+        yield 'colon instead of space' => ['Bearer:my-token'];
     }
 }

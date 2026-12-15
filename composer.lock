@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ed5a7775f21056146ba0ee50c8d5d684",
+    "content-hash": "12b3d0acc293a647b14eb38fa9193dbf",
     "packages": [
         {
             "name": "lcobucci/clock",

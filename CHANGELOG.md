@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-15
+
+### Fixed
+- The README "Generate Tokens" example works: `sub` is set with `relatedTo()` (`withClaim('sub')` throws `RegisteredClaimGiven`) and `nbf` is added (`canOnlyBeUsedAfter()`), which `StrictValidAt` requires. A test runs the example and authenticates its token.
+- Every exception provides `getStatusCode()`: 401 for authentication failures and 403 for `InsufficientScopeException`. Error handlers that read it, such as `methorz/http-problem-details`, no longer answer 500 and log an error for these exceptions. No dependency on that package was added.
+- `composer.json` declares `extra.laminas.config-provider`, so `laminas/laminas-component-installer` registers `ConfigProvider` and the zero-config setup works on Mezzio.
+- `JwtValidator` maps violations by the class of the violated constraint instead of matching the message text. A wrong issuer, a wrong audience and a token that is not valid yet (`nbf` or `iat` in the future) now throw `InvalidTokenException` with a message that names the cause (before: the generic "malformed" message); a missing or invalid time claim throws `InvalidTokenException`; an expired token still throws `ExpiredTokenException`. When several constraints are violated, signature wins over time, issuer and audience, in that order.
+- `TokenExtractor` accepts the scheme case-insensitively (`bearer`, `BEARER`, RFC 9110) and requires whitespace after it: `BearerTOKEN`, `Bearer:token` and `Bearers token` are rejected. Before, `BearerTOKEN` yielded `TOKEN` and `bearer token` was rejected.
+- Non-string elements of an array `scope` claim are ignored instead of raising "Array to string conversion" warnings, and can no longer satisfy a required scope (before, an integer `1` matched the required scope `'1'`). `InsufficientScopeException::missingScopes()` skips non-string scopes in its message.
+- An unreadable, missing or empty RS256 public key file, and a non-string secret or key path, throw `InvalidArgumentException` with a clear message when `JwtValidatorFactory` creates the validator, without a PHP warning first.
+- Removed the `user_loader` option from the README and `docs/ZERO-CONFIG-APPROACH.md`: it was never read. Register your `UserLoaderInterface` implementation as a container service, as the README describes under "Custom User Loading".
+
+### Changed
+- Behaviour changes, check before upgrading:
+  - An HS256 secret shorter than 32 bytes (256 bits) throws `InvalidArgumentException` when `JwtValidatorFactory` creates the validator, so the application fails at startup. Before, it booted and every request with a token failed with an uncaught `InvalidKeyProvided` (HTTP 500).
+  - `JwtValidator` takes an optional second constructor argument, a `Psr\Clock\ClockInterface` (default: UTC system clock), used to tell expiry from "not valid yet". `JwtValidatorFactory` passes the clock of its time constraint.
+  - `TokenExtractor` no longer accepts a header without whitespace after the scheme, and a configured prefix is compared case-insensitively.
+
+### Documentation
+- Commit 2efee05 (docs only, after v1.3.0) rewrote the released 1.3.0 notes below: the HEAD bypass is rated Medium (CVSS 4.8) instead of High and affects 1.2.1 only (1.0.0 to 1.2.0 raise an error without running the handler). The v1.3.0 tag still carries the earlier wording.
+
 ## [1.3.0] - 2026-12-14
 
 ### Security

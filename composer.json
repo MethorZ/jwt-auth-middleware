@@ -22,6 +22,11 @@
         "slevomat/coding-standard": "^8.32",
         "squizlabs/php_codesniffer": "^4.0.4"
     },
+    "extra": {
+        "laminas": {
+            "config-provider": "MethorZ\\JwtAuthMiddleware\\ConfigProvider"
+        }
+    },
     "autoload": {
         "psr-4": {
             "MethorZ\\JwtAuthMiddleware\\": "src/"

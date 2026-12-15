@@ -37,24 +37,6 @@ parameters:
 			path: src/Factory/JwtValidatorFactory.php
 
 		-
-			message: '#^Parameter \#1 \$contents of static method Lcobucci\\JWT\\Signer\\Key\\InMemory\:\:plainText\(\) expects non\-empty\-string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Factory/JwtValidatorFactory.php
-
-		-
-			message: '#^Parameter \#1 \$contents of static method Lcobucci\\JWT\\Signer\\Key\\InMemory\:\:plainText\(\) expects non\-empty\-string, string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Factory/JwtValidatorFactory.php
-
-		-
-			message: '#^Parameter \#1 \$filename of function file_get_contents expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Factory/JwtValidatorFactory.php
-
-		-
 			message: '#^Parameter \#1 \.\.\.\$issuers of class Lcobucci\\JWT\\Validation\\Constraint\\IssuedBy constructor expects non\-empty\-string, mixed given\.$#'
 			identifier: argument.type
 			count: 1
@@ -63,7 +45,7 @@ parameters:
 		-
 			message: '#^Parameter \#2 \.\.\.\$values of function sprintf expects bool\|float\|int\|string\|null, mixed given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 1
 			path: src/Factory/JwtValidatorFactory.php
 
 		-
@@ -89,12 +71,6 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: src/Factory/TokenExtractorFactory.php
-
-		-
-			message: '#^Method MethorZ\\JwtAuthMiddleware\\Service\\JwtAuthenticator\:\:parseScopes\(\) should return array\<string\> but returns array\<mixed, mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Service/JwtAuthenticator.php
 
 		-
 			message: '#^Parameter \#1 \$jwt of method Lcobucci\\JWT\\Token\\Parser\:\:parse\(\) expects non\-empty\-string, string given\.$#'

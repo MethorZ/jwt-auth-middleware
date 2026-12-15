@@ -18,3 +18,4 @@ clover.xml
 Thumbs.db
 
 dev-local/
+.env

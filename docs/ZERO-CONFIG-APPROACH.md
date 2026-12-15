@@ -10,7 +10,7 @@
 
 ```bash
 # User only needs to set this
-JWT_SECRET=your-secret-key-here
+JWT_SECRET=replace-with-at-least-32-random-bytes
 
 # Package works immediately!
 ```
@@ -91,7 +91,7 @@ composer require methorz/jwt-auth-middleware
 return [
     'jwt_auth' => [
         'algorithm' => 'HS256',
-        'secret' => 'your-secret',
+        'secret' => 'replace-with-at-least-32-random-bytes',
         'header_name' => 'Authorization',
         'header_prefix' => 'Bearer',
         // ... more boilerplate
@@ -121,7 +121,7 @@ $app->pipe(JwtAuthenticationMiddleware::class);
 composer require methorz/jwt-auth-middleware
 
 # 2. Set environment variable
-export JWT_SECRET=your-secret-key-here
+export JWT_SECRET=replace-with-at-least-32-random-bytes
 
 # 3. Works immediately! 🎉
 ```
@@ -132,7 +132,7 @@ export JWT_SECRET=your-secret-key-here
 
 ```bash
 # .env
-JWT_SECRET=your-256-bit-secret-key
+JWT_SECRET=replace-with-at-least-32-random-bytes
 JWT_ALGORITHM=HS256
 JWT_ISSUER=your-app
 JWT_AUDIENCE=your-api
@@ -150,9 +150,6 @@ return [
         'public_key_path' => '/path/to/public.pem',
         'issuer' => 'my-app',
         'audience' => 'my-api',
-
-        // Advanced: Custom user loader
-        'user_loader' => UserLoaderInterface::class,
     ],
 ];
 ```
@@ -166,8 +163,9 @@ return [
         // Use environment variables for secrets
         'secret' => $_ENV['JWT_SECRET'],
 
-        // Use config file for complex logic
-        'user_loader' => DatabaseUserLoader::class,
+        // Use the config file for everything else
+        'issuer' => 'my-app',
+        'audience' => 'my-api',
     ],
 ];
 ```
@@ -216,9 +214,9 @@ env:
 Use config files ONLY when you need:
 
 1. **Complex Dependencies**
-   ```php
-   'user_loader' => UserLoaderInterface::class, // Needs DI
-   ```
+
+   A user loader is not a `jwt_auth` option. Register your `UserLoaderInterface` implementation as a service
+   (`dependencies.factories`); the middleware factory picks it up from the container.
 
 2. **Multiple Algorithms**
    ```php

@@ -11,6 +11,7 @@ use MethorZ\JwtAuthMiddleware\Exception\InvalidSignatureException;
 use MethorZ\JwtAuthMiddleware\Exception\InvalidTokenException;
 use MethorZ\JwtAuthMiddleware\Exception\JwtAuthenticationException;
 use MethorZ\JwtAuthMiddleware\Exception\MissingTokenException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -82,5 +83,41 @@ final class ExceptionTest extends TestCase
         $this->assertStringContainsString('admin', $exception->getMessage());
         $this->assertStringContainsString('users:write', $exception->getMessage());
         $this->assertStringContainsString('users:read', $exception->getMessage());
+    }
+
+    public function testInsufficientScopeExceptionIgnoresNonStringScopes(): void
+    {
+        /** @var array<string> $required */
+        $required = ['admin', ['nested'], 42];
+        /** @var array<string> $provided */
+        $provided = ['users:read', ['nested'], null, new \stdClass()];
+
+        $exception = InsufficientScopeException::missingScopes($required, $provided);
+
+        $this->assertSame(
+            'Insufficient permissions. Required: [admin], Provided: [users:read]',
+            $exception->getMessage(),
+        );
+    }
+
+    #[DataProvider('statusCodeProvider')]
+    public function testExceptionsExposeHttpStatusCode(JwtAuthenticationException $exception, int $expected): void
+    {
+        $this->assertSame($expected, $exception->getStatusCode());
+    }
+
+    /**
+     * @return iterable<string, array{JwtAuthenticationException, int}>
+     */
+    public static function statusCodeProvider(): iterable
+    {
+        yield 'base exception' => [JwtAuthenticationException::create(), 401];
+        yield 'missing token' => [MissingTokenException::fromRequest(), 401];
+        yield 'malformed token' => [InvalidTokenException::malformed(new \Exception('x')), 401];
+        yield 'invalid structure' => [InvalidTokenException::invalidStructure(), 401];
+        yield 'unverifiable' => [InvalidTokenException::unverifiable(), 401];
+        yield 'expired' => [ExpiredTokenException::atTime(new DateTimeImmutable('2024-01-01')), 401];
+        yield 'invalid signature' => [InvalidSignatureException::verificationFailed(), 401];
+        yield 'insufficient scope' => [InsufficientScopeException::missingScopes(['admin'], []), 403];
     }
 }

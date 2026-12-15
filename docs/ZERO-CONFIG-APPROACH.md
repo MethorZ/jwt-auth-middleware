@@ -218,17 +218,12 @@ Use config files ONLY when you need:
    A user loader is not a `jwt_auth` option. Register your `UserLoaderInterface` implementation as a service
    (`dependencies.factories`); the middleware factory picks it up from the container.
 
-2. **Multiple Algorithms**
-   ```php
-   'algorithms' => ['HS256', 'RS256'], // Array not possible in env vars
-   ```
-
-3. **Dynamic Configuration**
+2. **Dynamic Configuration**
    ```php
    'secret' => $container->get('vault')->getSecret('jwt'),
    ```
 
-4. **Team Conventions**
+3. **Team Conventions**
    ```php
    // If your team prefers all config in files
    ```
@@ -241,7 +236,6 @@ Use config files ONLY when you need:
 # Use environment variables for:
 - Secrets (JWT_SECRET)
 - Simple strings (JWT_ISSUER)
-- Boolean flags (JWT_STRICT_MODE=true)
 - Per-environment settings
 ```
 

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-15
+
+### Fixed
+- Removed the `algorithms` option and the `JWT_STRICT_MODE` variable from `docs/ZERO-CONFIG-APPROACH.md`: neither was ever read. A single `algorithm` (`HS256` or `RS256`) is supported.
+
 ## [1.4.0] - 2026-12-15
 
 ### Fixed
